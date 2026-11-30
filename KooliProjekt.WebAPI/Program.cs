@@ -1,13 +1,18 @@
+using System.Text;
 using FluentValidation;
+using KooliProjekt.Application.Authentication.Jwt;
 using KooliProjekt.Application.Behaviors;
 using KooliProjekt.Application.Data;
+using KooliProjekt.Application.Infrastructure;
 using KooliProjekt.Application.Infrastructure.Files;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Tokens;
 using System;
 
 namespace KooliProjekt.WebAPI
@@ -20,6 +25,40 @@ namespace KooliProjekt.WebAPI
 
             // Add services to the container.
             var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
+            var jwtSection = builder.Configuration.GetSection("Jwt");
+            if (string.IsNullOrEmpty(jwtSection["Key"]))
+            {
+                throw new Exception("JWT configuration section is missing in appsettings.json.");
+            }
+            var jwtKey = Encoding.UTF8.GetBytes(jwtSection["Key"]);
+
+            builder.Services.AddAuthentication(options =>
+            {
+                options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+                options.DefaultScheme = JwtBearerDefaults.AuthenticationScheme;
+            }).AddJwtBearer(options =>
+            {
+                options.RequireHttpsMetadata = false;
+                options.SaveToken = true;
+                options.TokenValidationParameters = new TokenValidationParameters
+                {
+                    ValidateIssuerSigningKey = true,
+                    IssuerSigningKey = new SymmetricSecurityKey(jwtKey),
+                    ValidateIssuer = true,
+                    ValidIssuer = jwtSection["Issuer"],
+                    ValidateAudience = true,
+                    ValidAudience = jwtSection["Audience"],
+                    ClockSkew = TimeSpan.Zero,
+                };
+            });
+
+            var jwtSettings = new JwtSettings(builder.Configuration);
+            builder.Services.AddSingleton(jwtSettings);
+            builder.Services.AddSingleton<JwtTokenBuilder>();
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<IUserProvider, WebUserProvider>();
 
             // Add services to the container.
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
@@ -55,6 +94,7 @@ namespace KooliProjekt.WebAPI
                 app.UseSwaggerUI();
             }
 
+            app.UseAuthentication();
             app.UseAuthorization();
 
 

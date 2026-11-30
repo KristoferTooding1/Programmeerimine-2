@@ -11,5 +11,8 @@ namespace KooliProjekt.Application.Features.Employees
         public string LastName { get; set; }
         public string Email { get; set; }
         public string Role { get; set; }
+
+        // Valikuline: kui antud, salvestatakse uus parool (räsina)
+        public string Password { get; set; }
     }
 }

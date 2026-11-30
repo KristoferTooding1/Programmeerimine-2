@@ -23,6 +23,10 @@ namespace KooliProjekt.Application.Features.Employees
                 .NotEmpty().WithMessage("Role is required.")
                 .MaximumLength(50).WithMessage("Role must not exceed 50 characters.");
 
+            RuleFor(x => x.Password)
+                .MinimumLength(8).WithMessage("Password must be at least 8 characters.")
+                .When(x => !string.IsNullOrEmpty(x.Password));
+
             RuleFor(x => x.Email)
                 .NotEmpty().WithMessage("Email is required.")
                 .EmailAddress().WithMessage("Email is not a valid email address.")

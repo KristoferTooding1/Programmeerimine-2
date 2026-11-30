@@ -1,12 +1,39 @@
 ﻿using System;
 using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using KooliProjekt.Application.Authentication;
 using KooliProjekt.Application.Data;
 
 namespace KooliProjekt.Application
 {
     public static class SeedData
     {
+        // Testkasutajate parool (ainult arenduseks)
+        public const string DefaultPassword = "Parool123!";
+
+        // Varasemalt loodud töötajatel on kehtetu parooliräsi ja puudub admin.
+        // Parandame need, et JWT sisselogimist saaks testida.
+        private static void SeedPasswords(ApplicationDbContext context)
+        {
+            var employees = context.Employees.OrderBy(e => e.Id).ToList();
+            if (employees.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var employee in employees.Where(e => !PasswordHelper.IsValidHash(e.PasswordHash)))
+            {
+                employee.PasswordHash = PasswordHelper.Hash(DefaultPassword);
+            }
+
+            if (!employees.Any(e => e.Role == "Admin"))
+            {
+                employees[0].Role = "Admin";
+            }
+
+            context.SaveChanges();
+        }
+
         public static void Initialize(ApplicationDbContext context)
         {
             context.Database.EnsureCreated();
@@ -33,12 +60,14 @@ namespace KooliProjekt.Application
                         FirstName = $"Mehaanik{i}",
                         LastName = i % 2 == 0 ? "Sepp" : "Kask",
                         Email = $"mehaanik{i}@kooliprojekt.ee",
-                        PasswordHash = "AQAAAAIAAYagAAAAEJj...",
-                        Role = "Mechanic"
+                        PasswordHash = PasswordHelper.Hash(DefaultPassword),
+                        Role = i == 1 ? "Admin" : "Mechanic"
                     });
                 }
                 context.SaveChanges();
             }
+
+            SeedPasswords(context);
 
             if (!context.Cars.Any())
             {

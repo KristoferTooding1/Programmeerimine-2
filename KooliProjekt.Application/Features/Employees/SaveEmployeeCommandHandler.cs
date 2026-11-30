@@ -1,5 +1,6 @@
 using System.Threading;
 using System.Threading.Tasks;
+using KooliProjekt.Application.Authentication;
 using KooliProjekt.Application.Data;
 using KooliProjekt.Application.Infrastructure.Results;
 using MediatR;
@@ -38,6 +39,11 @@ namespace KooliProjekt.Application.Features.Employees
             entity.LastName = request.LastName;
             entity.Email = request.Email;
             entity.Role = request.Role;
+
+            if (!string.IsNullOrEmpty(request.Password))
+            {
+                entity.PasswordHash = PasswordHelper.Hash(request.Password);
+            }
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 
