@@ -32,9 +32,59 @@ namespace KooliProjekt.Application.Features.Public
                 return result.AddError("User not found");
             }
 
-            result.Value = await _dbContext.Operations
+            result.Value = PagedResult<OperationDto>.Empty(request.PageSize);
+
+            var status = request.Status?.Trim();
+            var hasStatus = !string.IsNullOrEmpty(status);
+
+            // Tingimused, mille korral tulemus on garanteeritult tühi
+            if (request.DateFrom > request.DateTo)
+            {
+                return result;
+            }
+
+            if (hasStatus && request.IsCompleted == true && status != OperationStatuses.Completed)
+            {
+                return result;
+            }
+
+            if (hasStatus && request.IsCompleted == false && status == OperationStatuses.Completed)
+            {
+                return result;
+            }
+
+            var query = _dbContext.Operations.Where(x => x.EmployeeId == userId);
+
+            if (hasStatus)
+            {
+                query = query.Where(x => x.Status == status);
+            }
+
+            if (request.DateFrom.HasValue)
+            {
+                query = query.Where(x => x.Date >= request.DateFrom.Value);
+            }
+
+            if (request.DateTo.HasValue)
+            {
+                var dateTo = request.DateTo.Value.Date.AddDays(1);
+                query = query.Where(x => x.Date < dateTo);
+            }
+
+            if (request.IsCompleted.HasValue)
+            {
+                if (request.IsCompleted.Value)
+                {
+                    query = query.Where(x => x.Status == OperationStatuses.Completed);
+                }
+                else
+                {
+                    query = query.Where(x => x.Status != OperationStatuses.Completed);
+                }
+            }
+
+            result.Value = await query
                 .AsNoTracking()
-                .Where(x => x.EmployeeId == userId)
                 .OrderByDescending(x => x.Date)
                 .Select(x => new OperationDto
                 {
